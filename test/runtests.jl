@@ -398,6 +398,20 @@ end
     fit!(_ex, _max + oneunit(_max))
     fit!(_ex, _min - oneunit(_min))
     @test extrema(o) != extrema(_ex)
+
+    # Merging keeps the partial buffer and uses the count at each batch.
+    a = fit!(OrderStats(10), 1:13)
+    b = fit!(OrderStats(10), 14:22)
+    merge!(a, b)
+    @test quantile(a, .5) ≈ 10.5
+
+    receiver = fit!(OrderStats(10), 1:13)
+    source = fit!(OrderStats(6), 101:120)
+    merge!(receiver, source)
+    @test nobs(receiver) == 33
+    @test quantile(receiver, .5) ≈ 72.35714285714286
+    fit!(receiver, 1001:1005)
+    @test quantile(receiver, .5) ≈ 200.81578947368422
 end
 #-----------------------------------------------------------------------# Partition
 @testset "Partition" begin
