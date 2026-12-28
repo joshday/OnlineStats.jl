@@ -443,28 +443,80 @@ mutable struct OrderStats{T, W, E<:Extrema} <: OnlineStat{Number}
     buffer::Vector{T}
     weight::W
     ex::E
+    cursor::Int
 end
+OrderStats(value::Vector{T}, buffer::Vector{T}, weight::W, ex::E) where {T, W, E<:Extrema} =
+    OrderStats{T, W, E}(value, buffer, weight, ex, 0)
 function OrderStats(p::Integer, T::Type = Float64; weight=EqualWeight())
     OrderStats(zeros(T, p), zeros(T, p), weight, Extrema(T))
 end
 nobs(o::OrderStats) = nobs(o.ex)
 function _fit!(o::OrderStats, y)
-    n = nobs(o)
     p = length(o.value)
     buffer = o.buffer
-    i = (nobs(o) % p) + 1
+    i = o.cursor + 1
     _fit!(o.ex, y)
     buffer[i] = y
     if i == p
         sort!(buffer)
         smooth!(o.value, buffer, o.weight(nobs(o) / p))
+        o.cursor = 0
+    else
+        o.cursor = i
     end
+end
+function _resample(x::AbstractVector, n::Int)
+    m = length(x)
+    m == n && return x
+    out = similar(x, n)
+    if m == 1
+        fill!(out, x[1])
+        return out
+    elseif n == 1
+        out[1] = median(x)
+        return out
+    end
+    for i in 1:n
+        t = (i - 1) * (m - 1) / (n - 1) + 1
+        lo = floor(Int, t)
+        hi = min(lo + 1, m)
+        out[i] = x[lo] + (t - lo) * (x[hi] - x[lo])
+    end
+    out
 end
 function _merge!(a::OrderStats, b::OrderStats)
     length(a.value) == length(b.value) ||
-        @warn "OrderStats track different batch sizes.  No merging occurred."
+        @warn "OrderStats track different batch sizes. Merging is approximate."
+
+    a_nobs, b_nobs = nobs(a), nobs(b)
+    a_cursor, b_cursor = a.cursor, b.cursor
+    a_completed = a_nobs - a_cursor
+    b_completed = b_nobs - b_cursor
+
+    b_tail = copy(b.buffer[1:b_cursor])
+    b_value = _resample(b.value, length(a.value))
     merge!(a.ex, b.ex)
-    smooth!(a.value, b.value, nobs(b) / nobs(a))
+
+    if b_completed > 0
+        γ = b_completed / (a_completed + b_completed)
+        smooth!(a.value, b_value, γ)
+    end
+
+    p = length(a.value)
+    pos = a_cursor
+    count = a_nobs + b_completed
+    for v in b_tail
+        pos += 1
+        count += 1
+        a.buffer[pos] = v
+        if pos == p
+            sort!(a.buffer)
+            smooth!(a.value, a.buffer, a.weight(count / p))
+            pos = 0
+        end
+    end
+    a.cursor = pos
+    return a
 end
 Statistics.quantile(o::OrderStats, arg...) = quantile(value(o), arg...)
 
