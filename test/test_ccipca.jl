@@ -177,3 +177,12 @@ end
         end
     end
 end
+
+@testset "CCIPCA projects real observations accepted by fit!" begin
+    o = fit!(CCIPCA(1, 3), [1.0, 2.0, 3.0])
+    x = view(Float32[3, 1, -1], :)
+    @test OnlineStats.transform(o, x) ≈ OnlineStats.transform(o, Float64.(x))
+    @test o(x) ≈ o(Float64.(x))
+    @test OnlineStats.fittransform!(copy(o), x) ≈ OnlineStats.fittransform!(copy(o), Float64.(x))
+    @test OnlineStats.reconstruct(o, o(BigFloat.(x))) ≈ OnlineStats.reconstruct(o, o(Float64.(x)))
+end
