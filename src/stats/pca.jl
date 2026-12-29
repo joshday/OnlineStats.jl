@@ -113,34 +113,34 @@ function _fit!(o::CCIPCA, x::AbstractVector{<:Real})
     o.n = n
 end
 """
-    transform(o::CCIPCA, u::AbstractArray{Float64})
+    transform(o::CCIPCA, u::AbstractArray{<:Real})
 
 Transform (i.e. project) the vector `u` into the PCA space
 represented by `o`.
 """
-function transform(o::CCIPCA, u::AbstractArray{Float64})
+function transform(o::CCIPCA, u::AbstractArray{<:Real})
     @assert indim(o) == length(u)
     (u .- o.center)' * o.U
 end
 # We can also call the CCIPCA object itself to transform:
-(o::CCIPCA)(u::AbstractArray{Float64}) = transform(o, u)
+(o::CCIPCA)(u::AbstractArray{<:Real}) = transform(o, u)
 """
-    reconstruct(o::CCIPCA, uproj::AbstractArray{Float64})
+    reconstruct(o::CCIPCA, uproj::AbstractArray{<:Real})
 
 Reconstruct the (projected) vector `uproj` back to the original
 space from which `o` has been fitted.
 """
-function reconstruct(o::CCIPCA, uproj::AbstractArray{Float64})
+function reconstruct(o::CCIPCA, uproj::AbstractArray{<:Real})
     @assert outdim(o) == length(uproj)
     o.center .+ (o.U * uproj')
 end
 """
-    fittransform!(o::CCIPCA, u::Vector{Float64})
+    fittransform!(o::CCIPCA, u::AbstractVector{<:Real})
 
 First `fit!` and then `transform` the vector `u` into the PCA
 space represented by `o`.
 """
-function fittransform!(o::CCIPCA, u::Vector{Float64})
+function fittransform!(o::CCIPCA, u::AbstractVector{<:Real})
     _fit!(o, u)
     transform(o, u)
 end
